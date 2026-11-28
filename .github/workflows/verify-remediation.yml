@@ -22,6 +22,21 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Verify frozen Voice removal structurally
+        run: |
+          # grep 1 means no matches; grep 2+ is an inspection error, not a PASS.
+          if grep -R --line-number --exclude-dir=node_modules --exclude-dir=dist -E 'VoiceConversation|/api/live|requestFramePermissions.*microphone|createScriptProcessor|WebSocketServer' server.ts src index.html metadata.json; then
+            echo "Frozen Voice feature detected."
+            exit 1
+          else
+            status=$?
+            if [ "$status" -ne 1 ]; then
+              echo "Voice freeze inspection failed (grep exit $status)."
+              exit "$status"
+            fi
+          fi
+          node -e 'const p=require("./package.json"); if (p.dependencies?.ws || p.devDependencies?.["@types/ws"]) process.exit(1)'
+
       - name: Install dependencies
         run: npm ci
 
@@ -66,21 +81,6 @@ jobs:
             exit 1
           fi
           grep -R --quiet 'geminiFetch("/api/gemini/' src/components
-
-      - name: Verify frozen Voice removal structurally
-        run: |
-          # grep 1 means no matches; grep 2+ is an inspection error, not a PASS.
-          if grep -R --line-number --exclude-dir=node_modules --exclude-dir=dist -E 'VoiceConversation|/api/live|requestFramePermissions.*microphone|createScriptProcessor|WebSocketServer' server.ts src index.html metadata.json; then
-            echo "Frozen Voice feature detected."
-            exit 1
-          else
-            status=$?
-            if [ "$status" -ne 1 ]; then
-              echo "Voice freeze inspection failed (grep exit $status)."
-              exit "$status"
-            fi
-          fi
-          node -e 'const p=require("./package.json"); if (p.dependencies?.ws || p.devDependencies?.["@types/ws"]) process.exit(1)'
 
       - name: Verify seven retained tabs are present
         run: |
