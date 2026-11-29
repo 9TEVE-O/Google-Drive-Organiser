@@ -37,15 +37,6 @@ jobs:
           fi
           node -e 'const p=require("./package.json"); if (p.dependencies?.ws || p.devDependencies?.["@types/ws"]) process.exit(1)'
 
-      - name: Reconcile lockfile from declared manifest (temporary diagnostic)
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          echo LOCKFILE_BASE64_BEGIN
-          wc -c package-lock.json
-          sha256sum package-lock.json
-          python -c 'import base64; p=open("package-lock.json","rb").read(); print("LOCKFILE_BYTES="+str(len(p))); print(base64.b64encode(p[245760:]).decode())' | fold -w 2048
-          echo LOCKFILE_BASE64_END
-
       - name: Install dependencies
         run: npm ci
 
@@ -91,11 +82,14 @@ jobs:
           fi
           grep -R --quiet 'geminiFetch("/api/gemini/' src/components
 
-      - name: Verify seven retained tabs are present
+      - name: Verify seven retained navigation tabs are present
         run: |
-          for tab in drive organizer backup tasks reports image_gen chat; do
-            grep -q "setActiveTab(\"$tab\")" src/App.tsx src/components/Header.tsx || {
-              echo "Missing retained tab: $tab"
+          # Navigation uses a data-driven tab ID; direct setActiveTab("tab") calls
+          # are not required for each tab.
+          for tab in drive organizer backup tasks reports chat sheets; do
+            grep -Fq "id: \"$tab\"," src/components/Header.tsx || {
+              echo "Missing retained navigation ID: $tab"
               exit 1
             }
           done
+          grep -Fq 'setActiveTab(targetItem.id)' src/components/Header.tsx
